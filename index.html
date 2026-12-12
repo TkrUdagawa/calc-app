@@ -27,7 +27,7 @@
     <!-- 問題表示 -->
     <section class="problem" id="problem" aria-live="polite">
       <span class="problem-num" id="p-start">8</span>
-      <span class="problem-op">＋</span>
+      <span class="problem-op" id="p-op">＋</span>
       <span class="problem-num" id="p-addend">7</span>
       <span class="problem-op">＝</span>
       <span class="problem-q" id="p-goal">？</span>
@@ -105,7 +105,15 @@
       <h2>せってい</h2>
 
       <div class="setting-group">
-        <h3>たすかず</h3>
+        <h3>けいさん</h3>
+        <div class="op-toggle">
+          <button data-op="add" class="op-opt">＋ たしざん</button>
+          <button data-op="sub" class="op-opt">− ひきざん</button>
+        </div>
+      </div>
+
+      <div class="setting-group">
+        <h3 id="addend-title">たすかず</h3>
         <div id="addend-choices" class="addend-choices"></div>
       </div>
 

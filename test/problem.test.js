@@ -67,3 +67,12 @@ test('makeProblem always produces valid problems across many random draws', () =
     assert.equal(p.goal, p.start + p.addend);
   }
 });
+
+test('makeProblem op=sub: goal = start - addend, stays within 1..max', () => {
+  for (const v of [0, 0.5, 0.999999]) {
+    const p = makeProblem({ addend: 7, max: 30, op: 'sub', rng: constRng(v) });
+    assert.equal(p.op, 'sub');
+    assert.equal(p.goal, p.start - p.addend);
+    assert.ok(p.goal >= 1 && p.start <= 30, JSON.stringify(p));
+  }
+});
