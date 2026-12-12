@@ -99,8 +99,9 @@ export function createUI({ game, speech, challenge, recog }) {
 
   // ---- 問題表示 ----
   function renderProblem() {
-    const { start, addend } = game.state.problem;
+    const { start, addend, op } = game.state.problem;
     $('p-start').textContent = start;
+    $('p-op').textContent = op === 'sub' ? '−' : '＋';
     $('p-addend').textContent = addend;
     $('p-goal').textContent = '？';
     // セルの装飾をリセットしてスタートを強調
@@ -309,8 +310,13 @@ export function createUI({ game, speech, challenge, recog }) {
     busy = false;
     $('advance-btn').disabled = false;
     if (!challenge.state.active) {
-      speech.speakProblem(game.state.problem.start, game.state.problem.addend);
+      speakBoardProblem();
     }
+  }
+
+  function speakBoardProblem() {
+    const { start, addend, op } = game.state.problem;
+    speech.speakProblem(start, addend, op);
   }
 
   // ---- 初級: すすむ ----
@@ -704,7 +710,6 @@ export function createUI({ game, speech, challenge, recog }) {
     wrap.innerHTML = '';
     for (let a = 1; a <= 9; a++) {
       const b = document.createElement('button');
-      b.textContent = '+' + a;
       b.dataset.addend = String(a);
       b.addEventListener('click', () => selectAddend(a));
       wrap.appendChild(b);
@@ -729,6 +734,8 @@ export function createUI({ game, speech, challenge, recog }) {
       el.addEventListener('click', () => selectMode(el.dataset.mode)));
     document.querySelectorAll('.sound-opt').forEach((el) =>
       el.addEventListener('click', () => selectSound(el.dataset.sound === 'on')));
+    document.querySelectorAll('.op-opt').forEach((el) =>
+      el.addEventListener('click', () => { game.setOp(el.dataset.op); refreshSettingsUI(); }));
 
     $('settings-btn').addEventListener('click', openSettings);
     $('close-settings').addEventListener('click', closeSettings);
@@ -741,8 +748,13 @@ export function createUI({ game, speech, challenge, recog }) {
 
   function refreshSettingsUI() {
     const a = game.state.addendChoice;
-    // 固定の足す数(+1〜+9)
+    const sub = game.state.op === 'sub';
+    document.querySelectorAll('.op-opt').forEach((el) =>
+      el.classList.toggle('selected', el.dataset.op === game.state.op));
+    $('addend-title').textContent = sub ? 'ひくかず' : 'たすかず';
+    // 固定の足す(引く)数(+1〜+9 / −1〜−9)
     document.querySelectorAll('#addend-choices button[data-addend]').forEach((b) => {
+      b.textContent = (sub ? '−' : '+') + b.dataset.addend;
       b.classList.toggle('selected', Number(b.dataset.addend) === a);
     });
     // おまかせの上限(addendChoice が 'random' のとき、選んだ上限を強調)
@@ -807,7 +819,7 @@ export function createUI({ game, speech, challenge, recog }) {
   function start() {
     $('advance-btn').addEventListener('click', onAdvance);
     $('replay-btn').addEventListener('click', () =>
-      speech.speakProblem(game.state.problem.start, game.state.problem.addend));
+      speakBoardProblem());
     window.addEventListener('resize', () => {
       if (game.state.trainPos != null) moveTrainTo(game.state.trainPos, false);
     });

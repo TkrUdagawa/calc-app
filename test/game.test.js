@@ -126,3 +126,16 @@ test('resetTrain sets the train length back to zero and persists', () => {
   const g2 = createGame({ storage, rng: fixedRng });
   assert.equal(g2.state.trainLength, 0);
 });
+
+test('subtraction: train steps backward to the goal and op persists', () => {
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  const g = createGame({ storage, rng: () => 0.5 });
+  g.setOp('sub');
+  const p = g.newProblem(4);
+  let r;
+  do { r = g.stepForward(); } while (!r.arrived);
+  assert.equal(r.pos, p.goal);
+  assert.equal(p.goal, p.start - 4);
+  assert.equal(createGame({ storage }).state.op, 'sub');
+});

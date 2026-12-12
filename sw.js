@@ -1,6 +1,6 @@
 // Service Worker: 静的ファイルを事前キャッシュし、オフラインでも起動できるようにする。
 // バージョンを上げると古いキャッシュを破棄して更新される。
-const CACHE = 'tashizan-densha-v3';
+const CACHE = 'tashizan-densha-v4';
 const ASSETS = [
   './',
   './index.html',

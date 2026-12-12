@@ -12,6 +12,7 @@ const KEYS = {
   lineId: 'td.lineId',
   maxNumber: 'td.maxNumber',
   randomMax: 'td.randomMax',
+  op: 'td.op',
 };
 
 const DEFAULT_MAX = 30;
@@ -39,6 +40,7 @@ export function createGame({ storage, rng = Math.random } = {}) {
     lineId: load(KEYS.lineId, 'normal'),       // 隠しモードの路線('normal' は通常)
     maxNumber: Number(load(KEYS.maxNumber, DEFAULT_MAX)), // 数字盤・出題の上限(20/30/50/100)
     randomMax: Number(load(KEYS.randomMax, 9)), // 「おまかせ」の足す数の上限(5/7/9)
+    op: load(KEYS.op, 'add'),                  // 'add'(たしざん) | 'sub'(ひきざん)
   };
 
   // 'random' はそのまま、それ以外は数値の足す数として解釈する
@@ -49,7 +51,7 @@ export function createGame({ storage, rng = Math.random } = {}) {
 
   // addendChoice / addendMax を一時的に上書きできる(チャレンジ用。保存値は変えない)。
   function newProblem(addendChoice = state.addendChoice, addendMax = state.randomMax) {
-    const p = makeProblem({ addend: addendChoice, max: state.maxNumber, addendMax, rng });
+    const p = makeProblem({ addend: addendChoice, max: state.maxNumber, addendMax, op: state.op, rng });
     state.problem = p;
     state.trainPos = p.start;
     state.stepsLeft = p.addend;
@@ -58,7 +60,7 @@ export function createGame({ storage, rng = Math.random } = {}) {
 
   function stepForward() {
     if (state.stepsLeft <= 0) return { pos: state.trainPos, arrived: true };
-    state.trainPos += 1;
+    state.trainPos += state.problem.op === 'sub' ? -1 : 1; // ひきざんは後ろへ戻る
     state.stepsLeft -= 1;
     return { pos: state.trainPos, arrived: state.stepsLeft === 0 };
   }
@@ -108,6 +110,11 @@ export function createGame({ storage, rng = Math.random } = {}) {
     storage.setItem(KEYS.randomMax, state.randomMax);
   }
 
+  function setOp(op) {
+    state.op = op;
+    storage.setItem(KEYS.op, op);
+  }
+
   return {
     state,
     newProblem,
@@ -121,5 +128,6 @@ export function createGame({ storage, rng = Math.random } = {}) {
     setLine,
     setMax,
     setRandomMax,
+    setOp,
   };
 }

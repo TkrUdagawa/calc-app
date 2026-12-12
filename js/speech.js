@@ -84,10 +84,10 @@ export function createSpeech({ enabled = () => true } = {}) {
     if (supported) synth.cancel();
   }
 
-  // 出題: 「<start> たす <addend> は?」
+  // 出題: 「<start> たす(ひく) <addend> は?」
   // 助詞の「は」は音声合成だと「ha」と読まれてしまうため、読み用には「わ」を渡す。
-  function speakProblem(start, addend) {
-    speak(`${start} たす ${addend} わ？`, { rate: 0.95 });
+  function speakProblem(start, addend, op = 'add') {
+    speak(`${start} ${op === 'sub' ? 'ひく' : 'たす'} ${addend} わ？`, { rate: 0.95 });
   }
 
   // 初級で進むたびに「歩数」を数える(量の実感を優先)
