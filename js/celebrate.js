@@ -1,4 +1,6 @@
 // 正解の新幹線と紙吹雪。出題のタイマーや得点には触らない。
+import { FIREWORK_TIMES } from './bonus.js';
+
 const COLORS = ['#ffce13', '#ff4772', '#1778ff', '#00cbb0', '#ff812d', '#9751ff'];
 
 export function createCelebration() {
@@ -104,7 +106,7 @@ export function createCelebration() {
       });
       // 3・5・10連続で花火を1組ずつ追加。
       for (let i = 0; i < level - 1; i++) {
-        const progress = (t - 0.12 - i * 0.19) * 2.3;
+        const progress = (t - FIREWORK_TIMES[i]) * 2.3;
         if (progress <= 0 || progress >= 1) continue;
         const offset = (0.14 + i * 0.05) * w;
         for (const x of [offset, w - offset]) {

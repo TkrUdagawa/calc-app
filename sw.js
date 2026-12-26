@@ -1,7 +1,7 @@
 // Service Worker: 静的ファイルを事前キャッシュし、オフラインでも起動できるようにする。
 // バージョンを上げると古いキャッシュを破棄して更新される。
 const CACHE_PREFIX = 'tashizan-densha-v';
-const CACHE = CACHE_PREFIX + '5';
+const CACHE = CACHE_PREFIX + '6';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,12 @@ const ASSETS = [
   './js/board.js',
   './js/problem.js',
   './js/speech.js',
+  './js/sound.js',
+  './sounds/roll.wav',
+  './sounds/link.wav',
+  './sounds/whoosh.wav',
+  './sounds/whistle.wav',
+  './sounds/pop.wav',
   './js/lines.js',
   './js/challenge.js',
   './js/numwords.js',

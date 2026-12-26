@@ -121,52 +121,8 @@ export function createSpeech({ enabled = () => true } = {}) {
     speak(`${sum}りょう！ やったね！`, { rate: 1, pitch: 1.3 });
   }
 
-  // ---- 効果音(Web Audio。ファイル不要・オフライン可) ----
-  let audioCtx = null;
-  function ensureAudio() {
-    const Ctor = window.AudioContext || window.webkitAudioContext;
-    if (!Ctor) return null;
-    if (!audioCtx) audioCtx = new Ctor();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    return audioCtx;
-  }
-  // 正解音の再生がユーザー操作の少し後になるので、操作時に先に起こしておく。
-  function unlockAudio() {
-    if (!enabled()) return;
-    try { ensureAudio(); } catch (e) { /* 非対応でも無音で続行 */ }
-  }
-  function tone(ctx, freq, start, dur, peak = 0.25) {
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = freq;
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(peak, start + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-    osc.start(start);
-    osc.stop(start + dur + 0.02);
-  }
-  // 連続正解で少しずつ高く、速い回答ほど歯切れよく。一発正解には倍音を重ねる。
-  function chimeCorrect({ level = 0, speed = 0, firstTry = false } = {}) {
-    if (!enabled()) return;
-    try {
-      const ctx = ensureAudio();
-      if (!ctx) return;
-      const t = ctx.currentTime;
-      const pitch = 2 ** (level / 12);
-      const second = t + 0.15 - speed * 0.02;
-      tone(ctx, 1318.5 * pitch, t, 0.16, 0.13);
-      tone(ctx, 1046.5 * pitch, second, 0.45, 0.13);
-      if (firstTry) tone(ctx, 2093 * pitch, second, 0.22, 0.045);
-    } catch (e) {
-      /* 非対応でも無音で続行 */
-    }
-  }
-
   return {
     cancel, speakProblem, speakStep, speakCorrect, speakTryAgain, speakDeparture, speakResult,
-    speakCoupleResult, chimeCorrect, unlockAudio,
+    speakCoupleResult,
   };
 }
