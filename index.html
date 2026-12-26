@@ -16,6 +16,10 @@
   <div id="app">
     <header class="app-header">
       <h1 class="app-title">たしざんでんしゃ <span aria-hidden="true">🚃</span></h1>
+      <div id="combo" class="combo hidden" role="status">
+        <svg viewBox="0 0 300 136" aria-hidden="true"><use href="icons/express.svg#express"/></svg>
+        <span><span id="combo-count"></span><span class="combo-label">れんぞく</span></span>
+      </div>
       <div class="header-btns">
         <button id="couple-btn" class="icon-btn" aria-label="れんけつ">🚃</button>
         <button id="challenge-btn" class="icon-btn" aria-label="チャレンジ">🏆</button>
@@ -97,7 +101,21 @@
   </div>
 
   <!-- 正解演出 -->
-  <div id="celebrate" class="celebrate hidden" aria-hidden="true"></div>
+  <div id="celebrate" class="celebrate hidden" aria-hidden="true">
+    <canvas></canvas>
+    <div class="award">
+      <div class="express">
+        <div class="express-trail"></div>
+        <svg viewBox="0 0 300 136"><use href="icons/express.svg#express"/></svg>
+        <svg class="crown" viewBox="0 0 96 60"><use href="icons/express.svg#crown"/></svg>
+      </div>
+      <div class="praise"><b id="praise-count"></b><span id="praise-text"></span></div>
+      <div class="bonuses">
+        <span id="first-try">★ いっぱつ</span>
+        <span id="speed-bonus"><i></i><i></i><i></i><b id="seconds"></b>びょう</span>
+      </div>
+    </div>
+  </div>
 
   <!-- 設定オーバーレイ -->
   <div id="settings" class="overlay hidden" role="dialog" aria-label="せってい">

@@ -4,6 +4,8 @@
 import { LINES, getLine, stationCode, stationName, stationYomi } from './lines.js';
 import { makeCouplingProblem } from './problem.js';
 import { parseSpokenNumber } from './numwords.js';
+import { createBonus } from './bonus.js';
+import { createCelebration } from './celebrate.js';
 
 const STEP_MS = 340; // 電車アニメーションの所要時間(CSS の .train transition と合わせる)
 
@@ -25,6 +27,8 @@ const rubyHtml = (name, yomi, cls = '') =>
 
 export function createUI({ game, speech, challenge, recog }) {
   const $ = (id) => document.getElementById(id);
+  const bonus = createBonus();
+  const celebration = createCelebration();
   const boardEl = $('board');
   const boardWrap = boardEl.parentElement;
   const trainEl = $('train');
@@ -50,6 +54,7 @@ export function createUI({ game, speech, challenge, recog }) {
   // チャレンジ中は強制的にタップ回答(advanced)になる
   const effectiveMode = () => (challenge.state.active ? 'advanced' : game.state.mode);
   let timerId = null; // 60びょうチャレンジのカウントダウン
+  let challengeNext, coupleNext; // 演出中にやめたときは次の出題を取り消す
   let timeLeft = 0;
   let challengeMax = 9; // チャレンジの難易度(おまかせ上限 5/7/9)
   let coupleProblem = null; // 連結モードの現在の問題 {a,b,sum}
@@ -60,6 +65,24 @@ export function createUI({ game, speech, challenge, recog }) {
   stripEl.appendChild(carsEl);
   const cells = {}; // 数 -> セル要素
   let busy = false; // アニメーション/判定中の入力ロック
+
+  function resetBonus() {
+    bonus.reset();
+    celebration.clear();
+    celebration.updateCombo();
+  }
+
+  function miss() {
+    bonus.wrong();
+    celebration.updateCombo();
+  }
+
+  // 移動アニメの前、答えを入力した瞬間に速さを確定する。
+  function answer(assisted = false) {
+    const result = bonus.correct({ assisted });
+    speech.chimeCorrect(result);
+    return result;
+  }
 
   // ---- 盤面の生成(はんいに応じて作り直す。列は常に10) ----
   function buildBoard() {
@@ -258,9 +281,19 @@ export function createUI({ game, speech, challenge, recog }) {
     document.querySelectorAll('#line-options .line-opt').forEach((el) =>
       el.classList.toggle('selected', el.dataset.line === game.state.lineId));
   }
-  function openLineSelect() { speech.cancel(); refreshLineSelectUI(); $('line-select').classList.remove('hidden'); }
-  function closeLineSelect() { $('line-select').classList.add('hidden'); }
+  function openLineSelect() {
+    if (busy || challenge.state.active || coupleProblem) return;
+    bonus.pause();
+    speech.cancel();
+    refreshLineSelectUI();
+    $('line-select').classList.remove('hidden');
+  }
+  function closeLineSelect() {
+    $('line-select').classList.add('hidden');
+    bonus.resume();
+  }
   function selectLine(id) {
+    resetBonus();
     game.setLine(id);
     applyLine();
     closeLineSelect();
@@ -270,7 +303,6 @@ export function createUI({ game, speech, challenge, recog }) {
   // 10両そろったら「出発進行!」で右へ走り去り、機関車だけに戻す。
   function departTrain() {
     speech.speakDeparture();
-    celebrate(); // もうひと盛り上げ
     carsEl.classList.add('departing');
     let done = false;
     const finish = () => {
@@ -297,6 +329,7 @@ export function createUI({ game, speech, challenge, recog }) {
 
   // ---- 出題 ----
   function nextProblem() {
+    celebration.clear();
     // チャレンジ中は「おまかせ(難易度の上限まで)」を強制(保存値は変えない)
     const active = challenge.state.active;
     game.newProblem(
@@ -309,6 +342,7 @@ export function createUI({ game, speech, challenge, recog }) {
     moveTrainTo(game.state.problem.start, false);
     busy = false;
     $('advance-btn').disabled = false;
+    bonus.start();
     if (!challenge.state.active) {
       speakBoardProblem();
     }
@@ -326,14 +360,17 @@ export function createUI({ game, speech, challenge, recog }) {
     busy = true;
     $('advance-btn').disabled = true;
     const r = game.stepForward();
+    const result = r.arrived ? answer(true) : null;
+    if (!r.arrived) bonus.pause();
     moveTrainTo(r.pos, true);
     renderStepsLeft();
     const stepNo = game.state.problem.addend - game.state.stepsLeft; // 何歩目か
     speech.speakStep(stepNo);
     setTimeout(() => {
       if (r.arrived) {
-        onCorrect();
+        onCorrect(result);
       } else {
+        bonus.resume();
         busy = false;
         $('advance-btn').disabled = false;
       }
@@ -345,11 +382,15 @@ export function createUI({ game, speech, challenge, recog }) {
     if (busy || effectiveMode() !== 'advanced') return;
     if (game.checkTap(n)) {
       busy = true;
+      const result = answer();
       moveTrainTo(n, true);
-      setTimeout(challenge.state.active ? onChallengeCorrect : onCorrect, STEP_MS);
+      if (challenge.state.active) onChallengeCorrect(result);
+      else setTimeout(() => onCorrect(result), STEP_MS);
     } else {
-      cells[n].classList.add('wrong');
-      setTimeout(() => cells[n].classList.remove('wrong'), 400);
+      miss();
+      const cell = cells[n];
+      cell.classList.add('wrong');
+      setTimeout(() => cell.classList.remove('wrong'), 400);
       if (challenge.state.active && challenge.state.type === 'streak') {
         onChallengeWrong(); // 連続モードは1ミスで終了
       } else {
@@ -359,16 +400,17 @@ export function createUI({ game, speech, challenge, recog }) {
   }
 
   // ---- 正解 ----
-  function onCorrect() {
+  function onCorrect(result) {
     const goal = game.state.problem.goal;
     $('p-goal').textContent = goal;
     cells[goal].classList.add('right');
     game.recordCorrect();
-    celebrate();
+    const departure = visibleCars() === 0;
+    celebration.play(result, boardWrap.getBoundingClientRect(), { departure, duration: departure ? 2350 : 1450 });
     speech.speakCorrect(goal);
     // 盤面の電車が編成へ飛んで連結 → 着地後に、満タンなら出発演出
     flyTrainToStrip(() => {
-      if (visibleCars() === 0) {        // 完成両数に達した(出発)
+      if (departure) {                  // 完成両数に達した(出発)
         departTrain();
         setTimeout(nextProblem, 2400);
       } else {
@@ -419,24 +461,6 @@ export function createUI({ game, speech, challenge, recog }) {
     setTimeout(finish, 800); // 念のためのフォールバック
   }
 
-  // ---- 紙吹雪演出 ----
-  function celebrate() {
-    const layer = $('celebrate');
-    layer.classList.remove('hidden');
-    const emojis = ['🎉', '⭐', '🎊', '🚃', '✨'];
-    layer.innerHTML = '';
-    for (let i = 0; i < 18; i++) {
-      const c = document.createElement('span');
-      c.className = 'confetti';
-      c.textContent = emojis[i % emojis.length];
-      c.style.left = Math.random() * 100 + 'vw';
-      c.style.animationDuration = 1 + Math.random() * 1.2 + 's';
-      c.style.animationDelay = Math.random() * 0.3 + 's';
-      layer.appendChild(c);
-    }
-    setTimeout(() => layer.classList.add('hidden'), 1800);
-  }
-
   // ---- チャレンジ ----
   // 連続モード: 京浜東北線の路線図(JK01〜JK47)を1度だけ生成する。
   function buildStreakLine() {
@@ -478,6 +502,8 @@ export function createUI({ game, speech, challenge, recog }) {
   }
 
   function openChallengeSelect() {
+    if (busy) return;
+    bonus.pause();
     speech.cancel();
     $('best-streak').textContent = `ベスト: ${challenge.state.best.streak}もん`;
     $('best-time').textContent = `ベスト: ${challenge.state.best.time}もん`;
@@ -517,6 +543,7 @@ export function createUI({ game, speech, challenge, recog }) {
   }
 
   function startChallenge(type) {
+    resetBonus();
     speech.unlockAudio(); // 操作(クリック)のうちに効果音を起こしておく
     $('challenge-select').classList.add('hidden');
     $('challenge-result').classList.add('hidden');
@@ -546,13 +573,17 @@ export function createUI({ game, speech, challenge, recog }) {
   }
 
   // 正解(チャレンジ中の高速ループ)。読み上げの代わりに「ピンポーン」を鳴らす。
-  function onChallengeCorrect() {
+  function onChallengeCorrect(result) {
     challenge.correct();
-    speech.chimeCorrect();
     updateHud();
     if (challenge.state.type === 'streak') updateStreakLine(); // 次の駅へ進む
-    cells[game.state.problem.goal].classList.add('right');
-    setTimeout(nextProblem, 420);
+    const { goal } = game.state.problem;
+    $('p-goal').textContent = goal;
+    cells[goal].classList.add('right');
+    // 移動中から演出を見せ、次の出題までの時間は延ばさない。
+    const duration = STEP_MS + 420;
+    celebration.play(result, boardWrap.getBoundingClientRect(), { duration });
+    challengeNext = setTimeout(nextProblem, duration);
   }
 
   // 連続モードでミス → 正解マスを見せて終了。
@@ -560,10 +591,11 @@ export function createUI({ game, speech, challenge, recog }) {
     busy = true;
     challenge.wrong(); // 内部で finish 済み
     cells[game.state.problem.goal].classList.add('right');
-    setTimeout(finishChallenge, 800);
+    challengeNext = setTimeout(finishChallenge, 800);
   }
 
   function finishChallenge() {
+    clearTimeout(challengeNext);
     if (timerId) { clearInterval(timerId); timerId = null; }
     if (challenge.state.active) challenge.finish(); // タイム/やめる経由
     showChallengeResult();
@@ -590,13 +622,14 @@ export function createUI({ game, speech, challenge, recog }) {
       $('result-text').innerHTML = `60びょうで ${score}もん!${speed}`;
     }
     $('result-best').textContent = `ベスト: ${best[type]}もん`;
-    celebrate();
+    celebration.finale();
     speech.speakResult(score, isRecord);
     $('challenge-result').classList.remove('hidden');
   }
 
   // 通常モードへ復帰。
   function endChallenge() {
+    resetBonus();
     if (timerId) { clearInterval(timerId); timerId = null; }
     $('challenge-result').classList.add('hidden');
     hudEl.classList.add('hidden');
@@ -641,6 +674,7 @@ export function createUI({ game, speech, challenge, recog }) {
   }
 
   function nextCouple() {
+    celebration.clear();
     coupleBusy = false;
     coupleProblem = makeCouplingProblem({ rng: Math.random });
     const { a, b } = coupleProblem;
@@ -649,6 +683,7 @@ export function createUI({ game, speech, challenge, recog }) {
     $('cp-q').textContent = '？';
     $('couple-status').textContent = '';
     renderTrains(a, b);
+    bonus.start();
     speech.speakProblem(a, b); // 「5たす8わ?」
   }
 
@@ -656,14 +691,20 @@ export function createUI({ game, speech, challenge, recog }) {
     if (coupleBusy || !coupleProblem) return;
     if (n === coupleProblem.sum) {
       coupleBusy = true;
+      const result = answer();
       recog.stop();
       $('cp-q').textContent = coupleProblem.sum;
       $('couple-status').textContent = '';
-      document.querySelector('.couple-trains').classList.add('coupled'); // 連結アニメ
-      celebrate();
+      const trains = document.querySelector('.couple-trains');
+      trains.classList.add('coupled'); // 連結アニメ
+      celebration.play(result, {
+        top: trains.getBoundingClientRect().bottom,
+        bottom: $('couple-back').getBoundingClientRect().top,
+      }, { duration: 1700 });
       speech.speakCoupleResult(coupleProblem.sum); // 「ぜんぶで 13りょう! やったね!」
-      setTimeout(nextCouple, COUPLE_STEP_MS + 1400);
+      coupleNext = setTimeout(nextCouple, COUPLE_STEP_MS + 1400);
     } else {
+      miss();
       $('couple-status').textContent = 'もういちど！ かぞえてみよう';
       speech.speakTryAgain();
     }
@@ -671,9 +712,12 @@ export function createUI({ game, speech, challenge, recog }) {
 
   function onMic() {
     if (coupleBusy) return;
+    const problem = coupleProblem;
+    speech.unlockAudio();
     $('couple-status').textContent = 'きいているよ… 🎤';
     recog.listen(
       (alts) => {
+        if (problem !== coupleProblem || coupleBusy) return;
         for (const t of alts) {
           const n = parseSpokenNumber(t);
           if (n != null) { checkCouple(n); return; }
@@ -681,6 +725,7 @@ export function createUI({ game, speech, challenge, recog }) {
         $('couple-status').textContent = 'もういちど！ すうじでもOK';
       },
       (err) => {
+        if (problem !== coupleProblem || coupleBusy) return;
         if (err === 'not-allowed') $('couple-status').textContent = 'マイクの きょかが ひつようだよ';
         else if (err === 'no-speech') $('couple-status').textContent = 'きこえなかった、もういちど';
         else $('couple-status').textContent = 'すうじで こたえてね';
@@ -689,6 +734,8 @@ export function createUI({ game, speech, challenge, recog }) {
   }
 
   function enterCouple() {
+    if (busy || coupleProblem) return;
+    resetBonus();
     speech.cancel();
     document.body.classList.add('couple-mode');
     $('couple-view').classList.remove('hidden');
@@ -696,6 +743,8 @@ export function createUI({ game, speech, challenge, recog }) {
   }
 
   function exitCouple() {
+    clearTimeout(coupleNext);
+    resetBonus();
     recog.stop();
     coupleProblem = null;
     document.body.classList.remove('couple-mode');
@@ -735,11 +784,16 @@ export function createUI({ game, speech, challenge, recog }) {
     document.querySelectorAll('.sound-opt').forEach((el) =>
       el.addEventListener('click', () => selectSound(el.dataset.sound === 'on')));
     document.querySelectorAll('.op-opt').forEach((el) =>
-      el.addEventListener('click', () => { game.setOp(el.dataset.op); refreshSettingsUI(); }));
+      el.addEventListener('click', () => {
+        if (game.state.op !== el.dataset.op) resetBonus();
+        game.setOp(el.dataset.op);
+        refreshSettingsUI();
+      }));
 
     $('settings-btn').addEventListener('click', openSettings);
     $('close-settings').addEventListener('click', closeSettings);
     $('reset-train').addEventListener('click', () => {
+      resetBonus();
       game.resetTrain();
       renderTrainStrip();
     });
@@ -783,13 +837,22 @@ export function createUI({ game, speech, challenge, recog }) {
     decorateCells();
     refreshSettingsUI();
   }
-  function selectMode(m) { game.setMode(m); refreshSettingsUI(); renderMode(); }
+  function selectMode(m) {
+    if (game.state.mode !== m) resetBonus();
+    game.setMode(m);
+    refreshSettingsUI();
+    renderMode();
+  }
   function selectSound(on) {
     game.setSoundOn(on);
     refreshSettingsUI();
     if (!on) speech.cancel();
   }
-  function openSettings() { speech.cancel(); $('settings').classList.remove('hidden'); }
+  function openSettings() {
+    if (busy) return;
+    speech.cancel();
+    $('settings').classList.remove('hidden');
+  }
   function closeSettings() {
     $('settings').classList.add('hidden');
     nextProblem(); // 設定変更を反映した新しい問題で再開
@@ -825,7 +888,10 @@ export function createUI({ game, speech, challenge, recog }) {
     });
     // チャレンジ関連
     $('challenge-btn').addEventListener('click', openChallengeSelect);
-    $('close-challenge').addEventListener('click', () => $('challenge-select').classList.add('hidden'));
+    $('close-challenge').addEventListener('click', () => {
+      $('challenge-select').classList.add('hidden');
+      bonus.resume();
+    });
     document.querySelectorAll('.diff-opt').forEach((el) =>
       el.addEventListener('click', () => { challengeMax = Number(el.dataset.chmax); refreshDiffUI(); }));
     $('ch-streak').addEventListener('click', () => startChallenge('streak'));

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 136">
+  <g id="express" stroke="#142e5c" stroke-linejoin="round" stroke-linecap="round">
+    <!-- 車体の帯と屋根は連続正解数に応じて色が変わる -->
+    <path fill="#142e5c" stroke="white" stroke-width="11"
+          d="M26 8h121c48 0 66 25 92 47 31 7 55 25 55 46 0 18-14 25-38 25H27q-21 0-21-21V28Q6 8 26 8Z"/>
+    <path fill="white" stroke-width="6"
+          d="M26 10h121c48 0 66 24 90 46 30 7 54 24 54 44 0 13-12 17-35 17H26q-16 0-16-16V27q0-17 16-17Z"/>
+    <g stroke="none">
+      <path fill="#c8e2ff" d="M13 72h126q15 0 24 15 16 26 115 23l-14 4H26q-13 0-13-13Z"/>
+      <path fill="currentColor" d="M13 30q0-17 13-17h121q26 0 45 10H25q-8 0-12 7ZM13 77h121c26 0 25 30 79 30H16q-3 0-3-8Z"/>
+      <g style="opacity: var(--rainbow, 0)">
+        <path fill="#ff3058" d="M13 77h30l-9 30H16q-3 0-3-8Z"/>
+        <path fill="#ff8e00" d="M42 77h30l-9 30H33Z"/>
+        <path fill="#ffdf00" d="M71 77h30l-9 30H62Z"/>
+        <path fill="#00d290" d="M100 77h30l-9 30H91Z"/>
+        <path fill="#138dff" d="M129 77h5q10 0 19 9l-7 21h-26Z"/>
+      </g>
+      <path fill="white" opacity=".64" d="M13 94h149l7 4H13Z"/>
+      <path fill="#142e5c" d="M27 37q0-6 6-6h86q6 0 6 6v22q0 6-6 6H33q-6 0-6-6Z"/>
+      <path fill="#56caff" d="M33 37h23v22H33zm32 0h22v22H65zm31 0h23v22H96Z"/>
+      <path fill="#bcefff" d="M43 37h10L38 59h-5v-8zm32 0h9L69 59h-4v-7zm31 0h10l-15 22h-5v-7Z"/>
+    </g>
+    <!-- 運転席 -->
+    <path fill="#1f5387" stroke-width="6" d="M146 30h51q14 9 35 29h-72q-7 0-10-7l-8-16q-3-6 4-6Z"/>
+    <path stroke="none" fill="#68dfff" d="M171 33h19l-16 23h-14q-2 0-4-2zm27 1 5 4-13 18h-7Z"/>
+    <!-- 星のマークと顔 -->
+    <path fill="#ffda3b" stroke-width="4" d="m74 67 7 14 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2Z"/>
+    <path stroke="none" fill="#ff91a2" d="M175 91a10 5 0 1 0 20 0 10 5 0 1 0-20 0m76 0a10 5 0 1 0 20 0 10 5 0 1 0-20 0"/>
+    <g fill="#142e5c" stroke="none">
+      <ellipse cx="198" cy="79" rx="6" ry="9"/>
+      <ellipse cx="248" cy="79" rx="6" ry="9"/>
+      <circle cx="200" cy="76" r="2" fill="white"/>
+      <circle cx="250" cy="76" r="2" fill="white"/>
+    </g>
+    <path fill="#ff5779" stroke-width="4" d="M213 85q10 3 20 0c-1 16-19 16-20 0Z"/>
+  </g>
+  <symbol id="crown" viewBox="0 0 96 60" fill="#ffdc24" stroke="#142e5c" stroke-width="4" stroke-linejoin="round">
+    <path d="M15 48 7 11l25 14L48 5l16 20 25-14-8 37Z"/>
+    <rect x="14" y="45" width="68" height="10" rx="5" fill="#ffa91d"/>
+    <path d="m48 21 7 9-7 9-7-9Z" fill="#ff416b" stroke-width="3"/>
+  </symbol>
+</svg>
